@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全能签软件源 · 探测解密系统</title>
+<style>
+:root{--bg:#0f1117;--card:#1a1d25;--border:#2a2e3a;--txt:#e6e8ef;--sub:#9aa1b2;--accent:#4f8cff;--ok:#34c759;--err:#ff5d5d;--warn:#ffcc00}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC",sans-serif;min-height:100vh;padding:20px}
+.container{max-width:960px;margin:0 auto}
+h1{font-size:24px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.sub{color:var(--sub);font-size:13px;margin-bottom:20px}
+h1 .badge{font-size:12px;background:var(--accent);color:#fff;padding:2px 10px;border-radius:20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:18px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:8px}
+textarea{width:100%;min-height:110px;background:#12141a;border:1px solid var(--border);border-radius:10px;color:var(--txt);padding:12px;font-family:monospace;font-size:13px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--accent);color:#fff;border:none;padding:11px 22px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.1)}.btn.secondary{background:var(--border)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=text]{flex:1;min-width:200px;background:#12141a;border:1px solid var(--border);border-radius:10px;color:var(--txt);padding:11px;font-size:14px}
+.hint{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.7}
+.statRow{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.stat{flex:1;min-width:110px;background:#12141a;border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center}
+.stat .n{font-size:26px;font-weight:700}.stat .l{font-size:12px;color:var(--sub);margin-top:4px}
+.app{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:#12141a}
+.app img{width:40px;height:40px;border-radius:8px;background:#2a2e3a;object-fit:cover}
+.app .info{flex:1;min-width:0}
+.app .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .meta{font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge-lock{font-size:11px;padding:2px 8px;border-radius:6px;color:#fff;white-space:nowrap}
+.locked{background:var(--warn)}.free{background:var(--ok)}
+.tag{display:inline-block;padding:2px 10px;border-radius:6px;font-size:12px;margin-right:6px;white-space:nowrap}
+.tag.plain{background:#1a3a1a;color:#7be07b}.tag.old{background:#1a2a3a;color:#5aa7ff}
+.tag.v1{background:#3a3030;color:#ff8a8a}.tag.v2{background:#3a2030;color:#ff7adf}
+.tag.err{background:#3a2020;color:#ff6b6b}.tag.local{background:#134e4a;color:#5eead4}
+.source-row{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:#12141a;flex-wrap:wrap}
+.source-row .url{font-family:monospace;font-size:12px;word-break:break-all;flex:1;min-width:200px}
+.source-row .detail{font-size:12px;color:var(--sub)}
+h2{font-size:18px;margin:22px 0 12px}
+.hidden{display:none}.collapse{max-height:560px;overflow-y:auto}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #fff3;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error{color:var(--err);font-size:12px;padding:8px;background:#3a2020;border-radius:8px;margin-top:8px;word-break:break-all}
+.bar{height:6px;background:#2a2e3a;border-radius:3px;overflow:hidden;margin-top:10px}
+.bar > div{height:100%;background:var(--accent);transition:width .3s}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>全能签源 · 探测解密 <span class="badge">AnyNetGate</span></h1>
+  <div class="sub">识别软件源协议 → 明文直接拉取 / 老版 appstore 自动解密 / v1·v2 标注(需客户端key)</div>
+
+  <div class="card">
+    <label>软件源地址 / source 加密串（一行一个）</label>
+    <textarea id="input" placeholder="https://qnq.nuosike.cn/appstore
+https://api.fanhangame.ltd/appstore
+https://app.qxnav.com/appstore
+source[QUlTMXXVq1dSpIEE4bYt/Q56WobAkokeQ86HJMhYOz5fwjTp//l3FXAEEsFEsGCB2oHQzg==]"></textarea>
+    <div class="row">
+      <input type="text" id="udid" placeholder="设备UDID（解锁/完整拉取，可留空）">
+      <button class="btn" id="probeBtn" onclick="startProbe()">🔍 探测并解密</button>
+      <button class="btn secondary" onclick="showSourceParse()">🔓 解source串</button>
+    </div>
+    <div class="hint">
+      🛰 通过 <b>anynetgate.cn</b> 代理拉取。<br>
+      🟢 明文源→直接列表 &nbsp; 🔵 老版appstore→内置nuosike密钥流自动解 &nbsp; 🟣 v1/v2→标注需全能签客户端key &nbsp; 🔴 不可达
+    </div>
+    <div id="barWrap" class="hidden"><div class="bar"><div id="bar" style="width:0%"></div></div></div>
+  </div>
+
+  <div id="sourceParseArea" class="card hidden">
+    <label>source[...] 加密串（esign_key XOR 解密，内置5055字节密钥）</label>
+    <textarea id="srcInput" class="hidden"></textarea>
+    <div id="srcResult" class="sub"></div>
+  </div>
+
+  <h2>探测结果 <span id="prog"></span></h2>
+  <div id="stats"></div>
+  <div id="sources"></div>
+  <div id="errorBox"></div>
+
+  <h2 id="appTitle" class="hidden">📦 已解密应用列表</h2>
+  <div id="apps" class="collapse"></div>
+</div>
+
+<script src="esign_key.js"></script>
+<script src="nuosike_key.js"></script>
+<script>
+const PROXY = "https://anynetgate.cn/?";
+const DEFAULT_UDID = "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", _dUDID="FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
+const MAXKEY = 1048576; // nuosike key 覆盖长度(1MB)
+
+let NUOSIKE_KEY = null;
+function getNuoKey(){
+  if(NUOSIKE_KEY) return NUOSIKE_KEY;
+  NUOSIKE_KEY = base64ToBytes(NUOSIKE_KEY_B64);
+  return NUOSIKE_KEY;
+}
+function base64ToBytes(b64){
+  const bin=atob(b64); const u=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return u;
+}
+
+// source[...] XOR 解密 (esign_key)
+function decryptSource(code){
+  const m=code.match(/source\[(.*?)\]/);
+  if(!m) return null;
+  let b64=m[1];
+  // esign_key
+  const key=esignKeyBytes? esignKeyBytes : base64ToBytes(ESIGN_KEY_B64);
+  const data=base64ToBytes(b64);
+  const out=[];
+  for(let i=0;i<data.length;i++) out.push(data[i]^key[i%key.length]);
+  const dec=new TextDecoder('utf-8',{fatal:false});
+  return dec.decode(new Uint8Array(out));
+}
+
+// XOR 解密老版 appstore
+function decryptAppstore(appstoreB64){
+  const data=base64ToBytes(appstoreB64);
+  const key=getNuoKey();
+  if(data.length>key.length) return null; // 超出key覆盖
+  const out=new Uint8Array(data.length);
+  for(let i=0;i<data.length;i++) out[i]=data[i]^key[i];
+  const dec=new TextDecoder('utf-8',{fatal:false});
+  return dec.decode(out);
+}
+
+async function fetchThroughProxy(url, timeout=15000){
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),timeout);
+  try{
+    const r=await fetch(PROXY + url, {mode:'cors', signal:ctrl.signal});
+    const text=await r.text();
+    return JSON.parse(text);
+  }catch(e){ throw new Error('代理失败: '+ (e.name==='AbortError'?'超时':(textUsed(e)) )); }
+  finally{ clearTimeout(t); }
+}
+function textUsed(e){ return e && e.message ? e.message.slice(0,40) : '网络错误'; }
+
+function classify(data){
+  if(!data) return {type:'err',label:'无数据',tag:'err'};
+  const k=Object.keys(data);
+  if(k.includes('apps')) return {type:'plain',label:'明文源',tag:'plain'};
+  if(k.includes('appstore')) return {type:'old',label:'老版appstore',tag:'old'};
+  if(k.includes('appstore_v1')) return {type:'v1',label:'v1 AES',tag:'v1'};
+  if(k.includes('appstore_v2')) return {type:'v2',label:'v2 AES',tag:'v2'};
+  if(k.length) return {type:'other',label:'其他:'+k[0],tag:'err'};
+  return {type:'err',label:'空响应',tag:'err'};
+}
+
+let probing=false, done=0, total=0;
+async function startProbe(){
+  if(probing)return; probing=true;
+  const btn=document.getElementById('probeBtn'); btn.disabled=true;
+  document.getElementById('barWrap').classList.remove('hidden');
+  document.getElementById('errorBox').innerHTML='';
+  document.getElementById('apps').innerHTML='';
+  document.getElementById('appTitle').classList.add('hidden');
+  document.getElementById('sources').innerHTML='';
+  document.getElementById('stats').innerHTML='';
+  const udid=document.getElementById('udid').value.trim()||'';
+  const lines=document.getElementById('input').value.trim().split('\n').filter(Boolean);
+  const urls=lines.filter(l=>l.startsWith('http'));
+  total=urls.length; done=0;
+  const counts={plain:0,old:0,v1:0,v2:0,err:0};
+  const appResults=[];
+  for(const u of urls){
+    const el=document.createElement('div'); el.className='source-row';
+    el.innerHTML=`<span class="url">${esc(u)}</span><span class="status"><span class="spinner"></span></span>`;
+    const st=el.querySelector('.status');
+    document.getElementById('sources').appendChild(el);
+    const full=u+(u.includes('?')?'&':'?')+'udid='+encodeURIComponent(udid||'');
+    try{
+      const data=await fetchThroughProxy(full);
+      const c=classify(data); counts[c.type]++;
+      let note='';
+      if(c.type==='plain'){
+        note=`✓ ${(data.apps||[]).length} 应用`;
+        appResults.push({name:data.name, apps:data.apps||[], url:u});
+      }else if(c.type==='old'){
+        // 解密
+        const b64=data.appstore; const plain=decryptAppstore(b64);
+        if(plain){
+          try{
+            const obj=JSON.parse(plain);
+            const appsArr=Array.isArray(obj.apps)?obj.apps:[];
+            note=`✓ 解密成功 ${appsArr.length} 应用`;
+            appResults.push({name:obj.name, apps:appsArr, url:u});
+            c.tag='old'; c.label='老版-已解密';
+          }catch(e){
+            // 清洗裸控制字符后重试
+            try{
+              const cleaned=plain.replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F]/g,'');
+              const obj=JSON.parse(cleaned);
+              const appsArr=Array.isArray(obj.apps)?obj.apps:[];
+              note=`✓ 解密成功 ${appsArr.length} 应用`;
+              appResults.push({name:obj.name, apps:appsArr, url:u});
+              c.tag='old'; c.label='老版-已解密';
+            }catch(e2){ note='✗ 解密失败'; }
+          }
+        } else note='✗ 超出内置key长度';
+      }else if(c.type==='v1') note='需全能签客户端key';
+      else if(c.type==='v2') note='需全能签客户端key';
+      st.innerHTML=`<span class="tag ${c.tag}">${c.label}</span><span class="detail">${note}</span>`;
+    }catch(e){
+      counts.err++;
+      st.innerHTML=`<span class="tag err">访问失败</span><span class="detail">${e.message}</span>`;
+    }
+    done++;
+    document.getElementById('bar').style.width=(done/total*100)+'%';
+    document.getElementById('prog').textContent=`(${done}/${total})`;
+    renderStats(counts);
+    renderApps(appResults); // 每个源即时渲染
+  }
+  probing=false; btn.disabled=false;
+}
+
+function renderStats(c){
+  document.getElementById('stats').innerHTML=`
+   <div class="statRow">
+     <div class="stat"><div class="n" style="color:var(--ok)">${c.plain}</div><div class="l">明文可拉</div></div>
+     <div class="stat"><div class="n" style="color:#5aa7ff">${c.old}</div><div class="l">老版可解</div></div>
+     <div class="stat"><div class="n" style="color:#ff8a8a">${c.v1+c.v2}</div><div class="l">新版AES</div></div>
+     <div class="stat"><div class="n" style="color:var(--err)">${c.err}</div><div class="l">不可达</div></div>
+   </div>`;
+}
+
+function renderApps(list){
+  if(!list.length) return;
+  const all=[];
+  for(const r of list) all.push(...r.apps.map(a=>({...a,_src:r.name||r.url}))); 
+  document.getElementById('appTitle').classList.remove('hidden');
+  document.getElementById('appTitle').textContent=`📦 已解密应用列表 (${all.length})`;
+  document.getElementById('apps').innerHTML=all.slice(0,200).map(a=>`
+   <div class="app">
+     <img src="${esc(a.iconURL||'')}" onerror="this.style.visibility='hidden'">
+     <div class="info">
+       <div class="name">${esc(a.name||'')} <span style="color:var(--sub);font-size:11px">v${esc(a.version||'')}</span></div>
+       <div class="meta">${esc((a.downloadURL||'(无下载链接)').slice(0,70))}</div>
+     </div>
+     ${String(a.lock)==='1'?'<span class="badge-lock locked">🔒锁定</span>':'<span class="badge-lock free">✓可下</span>'}
+   </div>`).join('');
+}
+
+function showSourceParse(){
+  const v=document.getElementById('input').value;
+  const m=v.match(/source\[(.*?)\]/);
+  const res=document.getElementById('srcResult');
+  if(m){ const u=decryptSource(v); res.innerHTML='<span style="color:var(--ok)">🔓 解密结果：</span><code style="word-break:break-all">'+esc(u||'失败')+'</code>'; }
+  else res.innerHTML='<span style="color:var(--sub)">未找到 source[...]，可粘贴任意 source 串试试</span>';
+}
+function esc(s){return (s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+</script>
+</body>
+</html>
