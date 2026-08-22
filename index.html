@@ -71,6 +71,16 @@ source[QUlTMXXVq1dSpIEE4bYt/Q56WobAkokeQ86HJMhYOz5fwjTp//l3FXAEEsFEsGCB2oHQzg==]
     <div id="barWrap" class="hidden"><div class="bar"><div id="bar" style="width:0%"></div></div></div>
   </div>
 
+  <div class="card">
+    <label>📚 预设软件源大全（点选加入测试） <span style="color:var(--sub);font-weight:normal" id="presetCount"></span></label>
+    <div class="row">
+      <input type="text" id="presetSearch" placeholder="🔍 搜索预设源名称..." oninput="renderPresets()">
+      <button class="btn secondary" onclick="addPresetAll()">➕ 全部加入</button>
+      <button class="btn secondary" onclick="clearInput()">🗑 清空</button>
+    </div>
+    <div id="presetList" style="max-height:260px;overflow-y:auto;margin-top:10px"></div>
+  </div>
+
   <div id="sourceParseArea" class="card hidden">
     <label>source[...] 加密串（esign_key XOR 解密，内置5055字节密钥）</label>
     <textarea id="srcInput" class="hidden"></textarea>
@@ -88,10 +98,38 @@ source[QUlTMXXVq1dSpIEE4bYt/Q56WobAkokeQ86HJMhYOz5fwjTp//l3FXAEEsFEsGCB2oHQzg==]
 
 <script src="esign_key.js"></script>
 <script src="nuosike_key.js"></script>
+<script src="sources.js"></script>
 <script>
 const PROXY = "https://anynetgate.cn/?";
 const DEFAULT_UDID = "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", _dUDID="FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
 const MAXKEY = 1048576; // nuosike key 覆盖长度(1MB)
+
+// ---- 预设源 ----
+function renderPresets(){
+  const q=(document.getElementById('presetSearch').value||'').toLowerCase();
+  const list=PRESET_SOURCES.filter(s=>!q||s[0].toLowerCase().includes(q));
+  document.getElementById('presetCount').textContent=`(共${PRESET_SOURCES.length}个，显示${list.length})`;
+  const box=document.getElementById('presetList');
+  box.innerHTML=list.map(s=>
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-bottom:1px solid #252a36;cursor:pointer" onclick="addPreset('${esc(s[1])}')">
+       <span style="flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s[0])}</span>
+       <span style="font-family:monospace;font-size:11px;color:var(--sub);margin-left:8px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s[1])}</span>
+     </div>`).join('');
+  if(!list.length) box.innerHTML='<div class="sub">无匹配</div>';
+}
+function addPreset(url){
+  const t=document.getElementById('input');
+  const cur=t.value.trim();
+  t.value = cur? cur+'\n'+url : url;
+}
+function addPresetAll(){
+  const t=document.getElementById('input');
+  const urls=PRESET_SOURCES.map(s=>s[1]);
+  t.value=urls.join('\n');
+  alert(`已填入 ${urls.length} 个源地址，可点"探测并解密"批量测试`);
+}
+function clearInput(){ document.getElementById('input').value=''; }
+window.addEventListener('DOMContentLoaded', ()=>renderPresets());
 
 let NUOSIKE_KEY = null;
 function getNuoKey(){
