@@ -54,6 +54,8 @@ input[type=text]{flex:1;min-width:200px;background:#12141a;border:1px solid var(
 .pay-link{display:inline-block;font-size:12px;color:#7ec3ff;text-decoration:none;margin-top:8px}
 .pay-link:hover{text-decoration:underline}
 .upd{color:var(--sub);opacity:.8}
+.unlock-udid{flex:1;min-width:160px;background:#12141a;border:1px solid var(--border);border-radius:8px;color:var(--txt);padding:9px 11px;font-size:13px}
+.unlock-tip{font-size:11px;color:var(--sub);margin-top:6px;opacity:.85}
 .src-group{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;background:#12141a}
 .src-group-head{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#171a22;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .src-group .gn{font-weight:600;font-size:14px;flex:1;min-width:120px}
@@ -306,10 +308,12 @@ function renderSrcInfo(info, udid){
      ${upd?`<div class="src-upd">🕒 更新时间：${esc(formatDate(upd))}</div>`:''}
    </div>
    <div class="src-unlock">
-     <input type="text" class="unlock-code" placeholder="输入解锁码(卡密)，解锁下载链接" value="">
+     <input type="text" class="unlock-udid" placeholder="设备UDID(必填，用于解锁绑定)" value="${esc(udid||'')}">
+     <input type="text" class="unlock-code" placeholder="输入解锁码(卡密)" value="">
      <button class="btn small unlock-go">🔓 解锁本源</button>
      <span class="unlock-msg"></span>
    </div>
+   <div class="unlock-tip">⚙️ 解锁会把卡密绑定到上面填的 UDID，请用正确的设备 UDID；解锁后可重新探测获取完整应用。</div>
    ${info.payURL?`<a class="pay-link" href="${esc(info.payURL)}" target="_blank">🛒 购买解锁码</a>`:''}`;
 }
 function formatMessage(m){
@@ -322,11 +326,12 @@ function formatDate(d){
   return m?m[1].replace('T',' '):s;
 }
 async function doUnlock(url, udid, code, msgEl, btn){
+  if(!udid){ msgEl.innerHTML='<span style="color:var(--warn)">⚠️ 请先填写设备UDID（解锁需绑定设备）</span>'; return; }
   msgEl.textContent='⏳ 解锁中...';
   btn.disabled=true;
   try{
     const sep=url.includes('?')?'&':'?';
-    const target=url+sep+'udid='+encodeURIComponent(udid||'')+'&code='+encodeURIComponent(code);
+    const target=url+sep+'udid='+encodeURIComponent(udid)+'&code='+encodeURIComponent(code);
     const d=await fetchThroughProxy(target);
     const core=(typeof d==='object'&&d)!==null && (d.msg!==undefined||d.code!==undefined) ? d : ({msg:JSON.stringify(d), code:0});
     const msg=(core.msg||'完成');
@@ -341,11 +346,13 @@ async function doUnlock(url, udid, code, msgEl, btn){
 function attachUnlockHandlers(body, url, udid){
   const btn=body.querySelector('.unlock-go');
   if(btn) btn.addEventListener('click',()=>{
+    const udidEl=body.querySelector('.unlock-udid');
     const codeEl=body.querySelector('.unlock-code');
     const msgEl=body.querySelector('.unlock-msg');
     const code=codeEl.value.trim();
+    const useUdid=(udidEl.value||udid||'').trim();
     if(!code){ msgEl.innerHTML='<span style="color:var(--warn)">请输入解锁码</span>'; return; }
-    doUnlock(url, udid, code, msgEl, btn);
+    doUnlock(url, useUdid, code, msgEl, btn);
   });
 }
 
