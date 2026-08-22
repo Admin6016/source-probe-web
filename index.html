@@ -127,7 +127,7 @@ source[QUlTMXXVq1dSpIEE4bYt/Q56WobAkokeQ86HJMhYOz5fwjTp//l3FXAEEsFEsGCB2oHQzg==]
 <script>
 const PROXY = "https://anynetgate.cn/?";
 const DEFAULT_UDID = "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", _dUDID="FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
-const MAXKEY = 1048576; // nuosike key 覆盖长度(1MB)
+const MAXKEY = 2097152; // nuosike key 覆盖长度(1MB)
 
 // ---- 预设源 ----
 function renderPresets(){
@@ -193,7 +193,7 @@ function decryptAppstore(appstoreB64){
   return dec.decode(out);
 }
 
-async function fetchThroughProxy(url, timeout=15000){
+async function fetchThroughProxy(url, timeout=30000){
   const ctrl=new AbortController();
   const t=setTimeout(()=>ctrl.abort(),timeout);
   try{
