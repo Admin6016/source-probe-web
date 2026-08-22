@@ -39,6 +39,22 @@ input[type=text]{flex:1;min-width:200px;background:#12141a;border:1px solid var(
 .source-row{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:#12141a;flex-wrap:wrap}
 .source-row .url{font-family:monospace;font-size:12px;word-break:break-all;flex:1;min-width:200px}
 .source-row .detail{font-size:12px;color:var(--sub)}
+.source-card{background:#12141a;border:1px solid var(--border);border-radius:12px;margin-bottom:12px;padding:0;overflow:hidden}
+.source-card .source-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.source-card .source-head .url{font-family:monospace;font-size:12px;word-break:break-all;flex:1;min-width:200px}
+.source-card .source-head .detail{font-size:12px;color:var(--sub)}
+.source-card .src-body{padding:12px 14px;background:#0e1014}
+.src-notice{font-size:12.5px;color:#c8d0e0;background:#141a26;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;white-space:pre-wrap;line-height:1.6}
+.src-locked{font-size:12px;color:var(--warn);margin:6px 0}
+.src-upd{font-size:12px;color:var(--sub);margin:6px 0}
+.src-unlock{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.unlock-code{flex:1;min-width:200px;background:#12141a;border:1px solid var(--border);border-radius:8px;color:var(--txt);padding:9px 11px;font-size:13px}
+.btn.small{padding:9px 14px;font-size:13px}
+.unlock-msg{font-size:12.5px;margin-left:4px}
+.pay-link{display:inline-block;font-size:12px;color:#7ec3ff;text-decoration:none;margin-top:8px}
+.pay-link:hover{text-decoration:underline}
+.upd{color:var(--sub);opacity:.8}
+
 h2{font-size:18px;margin:22px 0 12px}
 .hidden{display:none}.collapse{max-height:560px;overflow-y:auto}
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid #fff3;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
@@ -208,46 +224,56 @@ async function startProbe(){
   const counts={plain:0,old:0,v1:0,v2:0,err:0};
   const appResults=[];
   for(const u of urls){
-    const el=document.createElement('div'); el.className='source-row';
-    el.innerHTML=`<span class="url">${esc(u)}</span><span class="status"><span class="spinner"></span></span>`;
+    const el=document.createElement('div'); el.className='source-card';
+    el.innerHTML=`<div class="source-head"><span class="url">${esc(u)}</span><span class="status"><span class="spinner"></span></span></div><div class="src-body"></div>`;
     const st=el.querySelector('.status');
+    const body=el.querySelector('.src-body');
     document.getElementById('sources').appendChild(el);
     const full=u+(u.includes('?')?'&':'?')+'udid='+encodeURIComponent(udid||'');
     try{
       const data=await fetchThroughProxy(full);
       const c=classify(data); counts[c.type]++;
       let note='';
+      let srcInfo=null;
       if(c.type==='plain'){
         note=`✓ ${(data.apps||[]).length} 应用`;
-        appResults.push({name:data.name, apps:data.apps||[], url:u});
+        srcInfo={name:data.name, url:u, apps:data.apps||[], message:data.message, versionDate:data.versionDate||data.date||'', locked:null};
+        appResults.push({name:data.name, apps:data.apps||[], url:u, message:data.message});
       }else if(c.type==='old'){
-        // 解密
         const b64=data.appstore; const plain=decryptAppstore(b64);
         if(plain){
           try{
             const obj=JSON.parse(plain);
             const appsArr=Array.isArray(obj.apps)?obj.apps:[];
             note=`✓ 解密成功 ${appsArr.length} 应用`;
-            appResults.push({name:obj.name, apps:appsArr, url:u});
+            appResults.push({name:obj.name, apps:appsArr, url:u, message:obj.message});
+            srcInfo={name:obj.name, url:u, apps:appsArr, message:obj.message,
+                     versionDate:obj.versionDate||obj.Time||'', unlockURL:obj.unlockURL, payURL:obj.payURL};
             c.tag='old'; c.label='老版-已解密';
           }catch(e){
-            // 清洗裸控制字符后重试
             try{
               const cleaned=plain.replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F]/g,'');
               const obj=JSON.parse(cleaned);
               const appsArr=Array.isArray(obj.apps)?obj.apps:[];
               note=`✓ 解密成功 ${appsArr.length} 应用`;
-              appResults.push({name:obj.name, apps:appsArr, url:u});
+              appResults.push({name:obj.name, apps:appsArr, url:u, message:obj.message});
+              srcInfo={name:obj.name, url:u, apps:appsArr, message:obj.message,
+                       versionDate:obj.versionDate||obj.Time||'', unlockURL:obj.unlockURL, payURL:obj.payURL};
               c.tag='old'; c.label='老版-已解密';
             }catch(e2){ note='✗ 解密失败'; }
           }
         } else note='✗ 超出内置key长度';
-      }else if(c.type==='v1') note='需全能签客户端key';
-      else if(c.type==='v2') note='需全能签客户端key';
+      }else if(c.type==='v1') note='需全能签客户端key(v1 AES)';
+      else if(c.type==='v2') note='需全能签客户端key(v2 AES)';
       st.innerHTML=`<span class="tag ${c.tag}">${c.label}</span><span class="detail">${note}</span>`;
+      // 渲染公告/解锁/更新时间
+      if(srcInfo){
+        body.innerHTML=renderSrcInfo(srcInfo, udid);
+        attachUnlockHandlers(body, u, udid);
+      }
     }catch(e){
       counts.err++;
-      st.innerHTML=`<span class="tag err">访问失败</span><span class="detail">${e.message}</span>`;
+      st.innerHTML=`<span class="tag err">访问失败</span><span class="detail">${esc(e.message)}</span>`;
     }
     done++;
     document.getElementById('bar').style.width=(done/total*100)+'%';
@@ -256,6 +282,62 @@ async function startProbe(){
     renderApps(appResults); // 每个源即时渲染
   }
   probing=false; btn.disabled=false;
+}
+
+// 渲染源的公告 + 更新时间 + 解锁按钮卡片
+function renderSrcInfo(info, udid){
+  let msg='';
+  if(info.message) msg=esc(formatMessage(info.message));
+  const lockCount=(info.apps||[]).filter(a=>String(a.lock)==='1').length;
+  const upd=info.versionDate||'';
+  return `
+   <div class="src-meta">
+     ${msg?`<div class="src-notice">📢 公告：<span style="white-space:pre-wrap">${msg}</span></div>`:''}
+     ${lockCount?`<div class="src-locked">🔒 有 ${lockCount} 个应用需要解锁码才能下载</div>`:''}
+     ${upd?`<div class="src-upd">🕒 更新时间：${esc(formatDate(upd))}</div>`:''}
+   </div>
+   <div class="src-unlock">
+     <input type="text" class="unlock-code" placeholder="输入解锁码(卡密)，解锁下载链接" value="">
+     <button class="btn small unlock-go">🔓 解锁本源</button>
+     <span class="unlock-msg"></span>
+   </div>
+   ${info.payURL?`<a class="pay-link" href="${esc(info.payURL)}" target="_blank">🛒 购买解锁码</a>`:''}`;
+}
+function formatMessage(m){
+  try{ return decodeURIComponent(escape(String(m))).replace(/@@@/g,'\n').replace(/\\n/g,'\n'); }
+  catch(e){ return String(m).replace(/@@@/g,'\n').replace(/\\n/g,'\n'); }
+}
+function formatDate(d){
+  const s=String(d);
+  const m=s.match(/(20\d{2}[-/]\d{1,2}[-/]\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2})?)?)/);
+  return m?m[1].replace('T',' '):s;
+}
+async function doUnlock(url, udid, code, msgEl, btn){
+  msgEl.textContent='⏳ 解锁中...';
+  btn.disabled=true;
+  try{
+    const sep=url.includes('?')?'&':'?';
+    const target=url+sep+'udid='+encodeURIComponent(udid||'')+'&code='+encodeURIComponent(code);
+    const d=await fetchThroughProxy(target);
+    const core=(typeof d==='object'&&d)!==null && (d.msg!==undefined||d.code!==undefined) ? d : ({msg:JSON.stringify(d), code:0});
+    const msg=(core.msg||'完成');
+    const ok=/成功|^ok|ok，|解锁码已使用/i.test(msg) && !/不存在|失败|错误|无效/i.test(msg);
+    msgEl.innerHTML=`<span style="color:${ok?'var(--ok)':'var(--err)'}">${esc(msg)}</span>`;
+    // 仅真正解锁成功才自动重拉源刷新(避免假卡密也触发)
+    if(ok){ setTimeout(()=>{ startProbe(); }, 1200); }
+  }catch(e){
+    msgEl.innerHTML=`<span style="color:var(--err)">解锁失败:${esc(e.message)}</span>`;
+  }finally{ btn.disabled=false; }
+}
+function attachUnlockHandlers(body, url, udid){
+  const btn=body.querySelector('.unlock-go');
+  if(btn) btn.addEventListener('click',()=>{
+    const codeEl=body.querySelector('.unlock-code');
+    const msgEl=body.querySelector('.unlock-msg');
+    const code=codeEl.value.trim();
+    if(!code){ msgEl.innerHTML='<span style="color:var(--warn)">请输入解锁码</span>'; return; }
+    doUnlock(url, udid, code, msgEl, btn);
+  });
 }
 
 function renderStats(c){
@@ -274,12 +356,13 @@ function renderApps(list){
   for(const r of list) all.push(...r.apps.map(a=>({...a,_src:r.name||r.url}))); 
   document.getElementById('appTitle').classList.remove('hidden');
   document.getElementById('appTitle').textContent=`📦 已解密应用列表 (${all.length})`;
-  document.getElementById('apps').innerHTML=all.slice(0,200).map(a=>`
+  document.getElementById('apps').innerHTML=all.slice(0,300).map(a=>`
    <div class="app">
      <img src="${esc(a.iconURL||'')}" onerror="this.style.visibility='hidden'">
      <div class="info">
        <div class="name">${esc(a.name||'')} <span style="color:var(--sub);font-size:11px">v${esc(a.version||'')}</span></div>
        <div class="meta">${esc((a.downloadURL||'(无下载链接)').slice(0,70))}</div>
+       <div class="meta upd">🕒 ${esc(formatDate(a.versionDate||a.date||''))||'—'}</div>
      </div>
      ${String(a.lock)==='1'?'<span class="badge-lock locked">🔒锁定</span>':'<span class="badge-lock free">✓可下</span>'}
    </div>`).join('');
