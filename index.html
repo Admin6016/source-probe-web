@@ -54,6 +54,13 @@ input[type=text]{flex:1;min-width:200px;background:#12141a;border:1px solid var(
 .pay-link{display:inline-block;font-size:12px;color:#7ec3ff;text-decoration:none;margin-top:8px}
 .pay-link:hover{text-decoration:underline}
 .upd{color:var(--sub);opacity:.8}
+.src-group{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;background:#12141a}
+.src-group-head{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#171a22;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.src-group .gn{font-weight:600;font-size:14px;flex:1;min-width:120px}
+.src-group .gc{font-size:12px;color:#5aa7ff;background:#0f1620;padding:3px 10px;border-radius:20px}
+.src-group .gu{font-size:12px;color:var(--sub)}
+.src-group-apps{padding:10px;background:#0e1014}
+.src-more{font-size:12px;color:var(--sub);text-align:center;padding:8px}
 
 h2{font-size:18px;margin:22px 0 12px}
 .hidden{display:none}.collapse{max-height:560px;overflow-y:auto}
@@ -238,7 +245,7 @@ async function startProbe(){
       if(c.type==='plain'){
         note=`✓ ${(data.apps||[]).length} 应用`;
         srcInfo={name:data.name, url:u, apps:data.apps||[], message:data.message, versionDate:data.versionDate||data.date||'', locked:null};
-        appResults.push({name:data.name, apps:data.apps||[], url:u, message:data.message});
+        appResults.push({name:data.name, apps:data.apps||[], url:u, message:data.message, versionDate:data.versionDate||data.date||''});
       }else if(c.type==='old'){
         const b64=data.appstore; const plain=decryptAppstore(b64);
         if(plain){
@@ -246,7 +253,8 @@ async function startProbe(){
             const obj=JSON.parse(plain);
             const appsArr=Array.isArray(obj.apps)?obj.apps:[];
             note=`✓ 解密成功 ${appsArr.length} 应用`;
-            appResults.push({name:obj.name, apps:appsArr, url:u, message:obj.message});
+            appResults.push({name:obj.name, apps:appsArr, url:u, message:obj.message,
+                             versionDate:obj.versionDate||obj.Time||'', unlockURL:obj.unlockURL});
             srcInfo={name:obj.name, url:u, apps:appsArr, message:obj.message,
                      versionDate:obj.versionDate||obj.Time||'', unlockURL:obj.unlockURL, payURL:obj.payURL};
             c.tag='old'; c.label='老版-已解密';
@@ -256,7 +264,8 @@ async function startProbe(){
               const obj=JSON.parse(cleaned);
               const appsArr=Array.isArray(obj.apps)?obj.apps:[];
               note=`✓ 解密成功 ${appsArr.length} 应用`;
-              appResults.push({name:obj.name, apps:appsArr, url:u, message:obj.message});
+              appResults.push({name:obj.name, apps:appsArr, url:u, message:obj.message,
+                               versionDate:obj.versionDate||obj.Time||'', unlockURL:obj.unlockURL});
               srcInfo={name:obj.name, url:u, apps:appsArr, message:obj.message,
                        versionDate:obj.versionDate||obj.Time||'', unlockURL:obj.unlockURL, payURL:obj.payURL};
               c.tag='old'; c.label='老版-已解密';
@@ -352,20 +361,36 @@ function renderStats(c){
 
 function renderApps(list){
   if(!list.length) return;
-  const all=[];
-  for(const r of list) all.push(...r.apps.map(a=>({...a,_src:r.name||r.url}))); 
+  let total=0;
+  for(const r of list) total+=(r.apps||[]).length;
   document.getElementById('appTitle').classList.remove('hidden');
-  document.getElementById('appTitle').textContent=`📦 已解密应用列表 (${all.length})`;
-  document.getElementById('apps').innerHTML=all.slice(0,300).map(a=>`
-   <div class="app">
-     <img src="${esc(a.iconURL||'')}" onerror="this.style.visibility='hidden'">
-     <div class="info">
-       <div class="name">${esc(a.name||'')} <span style="color:var(--sub);font-size:11px">v${esc(a.version||'')}</span></div>
-       <div class="meta">${esc((a.downloadURL||'(无下载链接)').slice(0,70))}</div>
-       <div class="meta upd">🕒 ${esc(formatDate(a.versionDate||a.date||''))||'—'}</div>
-     </div>
-     ${String(a.lock)==='1'?'<span class="badge-lock locked">🔒锁定</span>':'<span class="badge-lock free">✓可下</span>'}
-   </div>`).join('');
+  document.getElementById('appTitle').textContent=`📦 已解密应用列表 (${total} 个，来自 ${list.length} 个源)`;
+  // 每个源一个分组，源标题显示源名/更新时间/软件数
+  document.getElementById('apps').innerHTML=list.map(r=>{
+    const apps=r.apps||[];
+    const upd=r.versionDate||'';
+    return `
+     <div class="src-group">
+       <div class="src-group-head">
+         <span class="gn">${esc(r.name||r.url)}</span>
+         <span class="gc">${apps.length} 个应用</span>
+         ${upd?`<span class="gu">🕒 ${esc(formatDate(upd))}</span>`:''}
+       </div>
+       <div class="src-group-apps">
+       ${apps.slice(0,100).map(a=>`
+        <div class="app">
+          <img src="${esc(a.iconURL||'')}" onerror="this.style.visibility='hidden'">
+          <div class="info">
+            <div class="name">${esc(a.name||'')} <span style="color:var(--sub);font-size:11px">v${esc(a.version||'')}</span></div>
+            <div class="meta">${esc((a.downloadURL||'(无下载链接)').slice(0,70))}</div>
+            <div class="meta upd">🕒 ${esc(formatDate(a.versionDate||a.date||''))||'—'}</div>
+          </div>
+          ${String(a.lock)==='1'?'<span class="badge-lock locked">🔒锁定</span>':'<span class="badge-lock free">✓可下</span>'}
+        </div>`).join('')}
+       ${apps.length>100?`<div class="src-more">… 仅显示前100个（共${apps.length}）</div>`:''}
+       </div>
+     </div>`;
+  }).join('');
 }
 
 function showSourceParse(){
